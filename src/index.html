@@ -1,0 +1,1153 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>TOKEN! — Detektif Listrik Rumah</title>
+<style>
+  :root{
+    --bg:#101216; --bg2:#16191f; --panel:#1b1f27; --panel2:#222733;
+    --line:#343b4a; --line-soft:#2a303d;
+    --ink:#f6f3e9; --muted:#c6cbd6; --faint:#a7aebd;
+    --volt:#ffd60a; --volt-ink:#1a1600; --amber:#ffb703;
+    --lcd:#d9e6c4; --lcd2:#c3d4a6; --lcd-ink:#1d2a14; --lcd-muted:#44552f;
+    --ok:#4ade80; --warn:#fbbf24; --bad:#fb7185; --bad-ink:#2a0a10;
+    --radius:16px;
+    --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:
+      radial-gradient(900px 420px at 85% -120px, rgba(255,214,10,.10), transparent 60%),
+      radial-gradient(700px 500px at -10% 30%, rgba(74,222,128,.05), transparent 60%),
+      var(--bg);
+    color:var(--ink); font-family:var(--sans); font-size:16px; line-height:1.5;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+    -webkit-font-smoothing:antialiased;
+  }
+  button,input,select{font:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:3px solid var(--volt); outline-offset:2px; border-radius:6px}
+  .wrap{max-width:980px;margin:0 auto;padding:0 16px 56px}
+
+  /* ---------- sticky mini meter ---------- */
+  .minibar{
+    position:sticky; top:0; z-index:40;
+    background:rgba(16,18,22,.92); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line-soft);
+  }
+  .minibar-in{max-width:980px;margin:0 auto;padding:8px 16px;display:flex;align-items:center;gap:12px;min-height:52px}
+  .minibar .dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px rgba(74,222,128,.8)}
+  .minibar.low .dot{background:var(--bad);box-shadow:0 0 10px rgba(251,113,133,.9)}
+  .minibar .mb-main{font-family:var(--mono);font-weight:700;font-size:1.02rem;letter-spacing:.01em;white-space:nowrap}
+  .minibar .mb-sub{color:var(--muted);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .minibar .mb-token{margin-left:auto;text-align:right;font-size:.82rem;color:var(--muted);white-space:nowrap}
+  .minibar .mb-token b{color:var(--volt);font-family:var(--mono)}
+  .minibar.low .mb-token b{color:var(--bad)}
+  @media (max-width:520px){
+    .minibar .mb-sub{display:none}
+    .minibar-in{gap:8px;padding:8px 12px}
+    .minibar .mb-main{font-size:.92rem}
+    .minibar .mb-token{font-size:.78rem}
+  }
+
+  /* ---------- intro ---------- */
+  .intro{padding:26px 0 4px}
+  .intro h1{margin:0 0 8px;font-size:clamp(1.7rem,6vw,2.5rem);line-height:1.12;letter-spacing:-.01em;font-weight:800}
+  .intro h1 .bang{color:var(--volt)}
+  .intro p{margin:0;color:var(--muted);max-width:62ch}
+  .intro p b{color:var(--ink)}
+
+  /* ---------- LCD meter ---------- */
+  .meter{
+    margin-top:20px;border:1px solid var(--line);border-radius:20px;
+    background:linear-gradient(180deg,#262c38,#1a1e27);
+    padding:14px;box-shadow:0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .meter-head{display:flex;align-items:center;gap:10px;padding:2px 4px 12px;color:var(--muted);font-size:.85rem}
+  .meter-head .leds{display:flex;gap:6px;margin-left:auto}
+  .meter-head .led{width:9px;height:9px;border-radius:50%;background:#39404f}
+  .meter-head .led.on{background:var(--volt);box-shadow:0 0 8px rgba(255,214,10,.9)}
+  .meter-head .led.red.on{background:var(--bad);box-shadow:0 0 8px rgba(251,113,133,.9)}
+  .lcd{
+    background:linear-gradient(180deg,var(--lcd),var(--lcd2));
+    color:var(--lcd-ink);border-radius:12px;padding:16px 18px 14px;
+    box-shadow:inset 0 2px 10px rgba(29,42,20,.35), inset 0 -1px 0 rgba(255,255,255,.5);
+    font-family:var(--mono);
+  }
+  .lcd-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
+  .lcd .lab{font-family:var(--sans);font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--lcd-muted)}
+  .lcd .val{font-size:clamp(1.55rem,6.4vw,2.3rem);font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
+  @media (max-width:600px){
+    .lcd-grid{grid-template-columns:1fr;gap:16px}
+    .lcd .val{font-size:clamp(1.9rem,9vw,2.4rem)}
+  }
+  .lcd .val small{font-size:.95rem;font-weight:700;color:var(--lcd-muted)}
+  .lcd .sub{font-size:.92rem;font-weight:700;color:var(--lcd-muted);font-variant-numeric:tabular-nums}
+  .lcd-warn{
+    display:none;margin-top:12px;padding:9px 12px;border-radius:8px;
+    background:#7f1d2d;color:#ffe4e6;font-family:var(--sans);font-weight:700;font-size:.92rem;
+  }
+  .lcd-warn.show{display:block}
+  @keyframes titit{0%,100%{box-shadow:inset 0 2px 10px rgba(29,42,20,.35),0 0 0 0 rgba(251,113,133,0)}50%{box-shadow:inset 0 2px 10px rgba(29,42,20,.35),0 0 0 5px rgba(251,113,133,.55)}}
+  .lcd.low{animation:titit 1.15s ease-in-out infinite}
+  .meter-foot{display:flex;flex-wrap:wrap;gap:6px 16px;padding:12px 4px 2px;color:var(--muted);font-size:.86rem}
+  .meter-foot b{color:var(--ink);font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+  /* ---------- sections ---------- */
+  section{margin-top:34px}
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:6px;flex-wrap:wrap}
+  .sec-head h2{margin:0;font-size:1.35rem;font-weight:800;letter-spacing:-.01em}
+  .sec-head .step{
+    flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;
+    background:var(--volt);color:var(--volt-ink);font-family:var(--mono);font-weight:800;font-size:.95rem;
+    transform:translateY(4px);
+  }
+  .sec-sub{margin:0 0 16px;color:var(--muted);max-width:68ch}
+  .card{background:var(--panel);border:1px solid var(--line-soft);border-radius:var(--radius);padding:16px}
+
+  /* golongan */
+  .gol-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  @media (min-width:720px){.gol-grid{grid-template-columns:repeat(3,1fr)}}
+  .gol{
+    text-align:left;background:var(--panel);border:1.5px solid var(--line-soft);border-radius:14px;
+    color:var(--ink);padding:13px 14px;min-height:76px;display:flex;flex-direction:column;gap:1px;
+    transition:border-color .15s, background .15s;
+  }
+  .gol:hover{border-color:var(--faint)}
+  .gol .va{font-family:var(--mono);font-weight:800;font-size:1.12rem}
+  .gol .kind{font-size:.82rem;color:var(--muted)}
+  .gol .tarif{margin-top:auto;padding-top:6px;font-family:var(--mono);font-weight:700;color:var(--volt);font-variant-numeric:tabular-nums}
+  .gol .tarif small{color:var(--muted);font-weight:400}
+  .gol[aria-pressed="true"]{border-color:var(--volt);background:#26230f;box-shadow:0 0 0 1px var(--volt) inset}
+  .gol[aria-pressed="true"] .kind{color:var(--ink)}
+
+  .ppj-row{display:grid;gap:14px;margin-top:14px}
+  @media (min-width:720px){.ppj-row{grid-template-columns:1.5fr 1fr}}
+  .field label{display:block;font-weight:700;margin-bottom:4px}
+  .field .hint{color:var(--muted);font-size:.86rem;margin:0 0 8px}
+  .slider-line{display:flex;align-items:center;gap:14px}
+  input[type="range"]{flex:1;min-height:44px;accent-color:var(--volt);width:100%}
+  .ppj-val{font-family:var(--mono);font-weight:800;font-size:1.25rem;color:var(--volt);min-width:64px;text-align:right;font-variant-numeric:tabular-nums}
+  .money-in{display:flex;align-items:center;gap:8px;background:var(--bg2);border:1.5px solid var(--line);border-radius:12px;padding:0 12px;min-height:52px}
+  .money-in span{color:var(--muted);font-weight:700}
+  .money-in input{flex:1;min-width:0;background:none;border:0;color:var(--ink);font-family:var(--mono);font-weight:700;font-size:1.05rem;min-height:48px;outline:none}
+  .money-in:focus-within{border-color:var(--volt)}
+
+  /* preset */
+  .preset-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  @media (max-width:560px){.preset-row{grid-template-columns:1fr}}
+  .preset{
+    text-align:left;background:var(--panel);border:1.5px solid var(--line-soft);border-radius:14px;color:var(--ink);
+    padding:14px;min-height:88px;transition:border-color .15s,background .15s;
+  }
+  .preset:hover{border-color:var(--faint)}
+  .preset .p-name{font-weight:800;font-size:1.05rem;display:flex;align-items:center;gap:8px}
+  .preset .p-name svg{flex:none}
+  .preset .p-desc{color:var(--muted);font-size:.87rem;margin-top:3px}
+  .preset[aria-pressed="true"]{border-color:var(--volt);background:#26230f;box-shadow:0 0 0 1px var(--volt) inset}
+
+  /* ranking */
+  .rank-list{display:flex;flex-direction:column;gap:4px}
+  .rank-row{padding:10px 12px;border-radius:12px}
+  .rank-row.top{background:#26230f;border:1px solid #4a4214}
+  .rank-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .rank-no{font-family:var(--mono);font-weight:800;color:var(--faint);min-width:26px}
+  .rank-row.top .rank-no{color:var(--volt)}
+  .rank-name{font-weight:700}
+  .rank-badge{background:var(--volt);color:var(--volt-ink);font-size:.72rem;font-weight:800;letter-spacing:.05em;padding:2px 8px;border-radius:999px;text-transform:uppercase}
+  .rank-cost{margin-left:auto;font-family:var(--mono);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .rank-cost small{color:var(--muted);font-weight:400}
+  .rank-meta{color:var(--muted);font-size:.85rem;margin:1px 0 7px 36px;font-variant-numeric:tabular-nums}
+  .bar{height:12px;border-radius:6px;background:#262b36;overflow:hidden;margin-left:36px}
+  .bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#b45309,var(--amber),var(--volt));transition:width .55s cubic-bezier(.22,1,.36,1);min-width:3px}
+  .rank-row:not(.top) .bar i{background:linear-gradient(90deg,#5b6474,#98a2b5)}
+  .insight{
+    margin-top:14px;padding:13px 15px;border-radius:12px;background:#14231a;border:1px solid #24513a;color:#d8f3e2;
+  }
+  .insight b{color:#fff}
+  .empty{color:var(--muted);padding:18px 6px;text-align:center}
+
+  /* inventory */
+  .inv-grid{display:grid;gap:12px}
+  @media (min-width:820px){.inv-grid{grid-template-columns:1fr 1fr}}
+  .item{background:var(--panel);border:1px solid var(--line-soft);border-radius:var(--radius);padding:14px}
+  .item-head{display:flex;align-items:center;gap:8px}
+  .item-name{
+    flex:1;min-width:0;background:none;border:0;border-bottom:1.5px dashed var(--line);color:var(--ink);
+    font-weight:800;font-size:1.02rem;padding:8px 2px;min-height:44px;outline:none;border-radius:0;
+  }
+  .item-name:focus{border-bottom-color:var(--volt)}
+  .del{
+    flex:none;width:44px;height:44px;border-radius:11px;border:1px solid var(--line);background:var(--bg2);color:var(--muted);
+    display:grid;place-items:center;
+  }
+  .del:hover{color:var(--bad);border-color:var(--bad)}
+  .item-fields{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  @media (max-width:420px){.item-fields{grid-template-columns:repeat(2,1fr)}}
+  .num label{display:block;font-size:.76rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin-bottom:4px}
+  .num input{
+    width:100%;min-height:48px;background:var(--bg2);border:1.5px solid var(--line);border-radius:11px;color:var(--ink);
+    font-family:var(--mono);font-weight:700;font-size:1rem;text-align:center;padding:6px 4px;font-variant-numeric:tabular-nums;
+  }
+  .num input:focus{border-color:var(--volt);outline:none}
+  .item-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:11px;border-top:1px solid var(--line-soft);font-size:.9rem;color:var(--muted)}
+  .item-foot b{color:var(--ink);font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .item-foot .cost b{color:var(--volt)}
+
+  .add-box{margin-top:16px}
+  .add-box h3{margin:0 0 4px;font-size:1.02rem}
+  .add-box p{margin:0 0 12px;color:var(--muted);font-size:.9rem}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 13px;border-radius:999px;
+    background:var(--panel2);border:1.5px solid var(--line);color:var(--ink);font-weight:600;font-size:.92rem;
+    transition:border-color .15s,background .15s;
+  }
+  .chip:hover{border-color:var(--volt)}
+  .chip .w{font-family:var(--mono);font-size:.8rem;color:var(--volt);font-weight:700}
+  .chip .plus{color:var(--volt);font-weight:800}
+  .custom-row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .custom-row input{
+    flex:1;min-width:200px;min-height:52px;background:var(--bg2);border:1.5px solid var(--line);border-radius:12px;
+    color:var(--ink);padding:0 14px;font-size:1rem;
+  }
+  .custom-row input:focus{border-color:var(--volt);outline:none}
+  .btn{
+    min-height:52px;padding:0 20px;border-radius:12px;border:1.5px solid var(--volt);
+    background:var(--volt);color:var(--volt-ink);font-weight:800;font-size:1rem;
+    display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  }
+  .btn:hover{background:#ffe14d}
+  .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+  .btn.ghost:hover{border-color:var(--faint);background:var(--panel2)}
+  .feedback{min-height:24px;margin-top:10px;color:var(--ok);font-weight:600;font-size:.92rem}
+  .feedback.err{color:var(--bad)}
+
+  /* token */
+  .denom-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  @media (min-width:720px){.denom-row{grid-template-columns:repeat(6,1fr)}}
+  .denom{
+    min-height:58px;border-radius:13px;background:var(--panel);border:1.5px solid var(--line-soft);color:var(--ink);
+    font-family:var(--mono);font-weight:800;font-size:1rem;padding:8px 4px;font-variant-numeric:tabular-nums;
+  }
+  .denom small{display:block;font-family:var(--sans);font-weight:600;font-size:.74rem;color:var(--muted)}
+  .denom[aria-pressed="true"]{border-color:var(--volt);background:#26230f;box-shadow:0 0 0 1px var(--volt) inset;color:var(--volt)}
+  .denom[aria-pressed="true"] small{color:var(--ink)}
+  .token-grid{display:grid;gap:14px;margin-top:14px}
+  @media (min-width:820px){.token-grid{grid-template-columns:1.15fr 1fr}}
+  .token-result{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
+  .tr .lab{font-size:.78rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+  .tr .val{font-family:var(--mono);font-weight:800;font-size:clamp(1.35rem,5vw,1.8rem);color:var(--volt);font-variant-numeric:tabular-nums;line-height:1.2}
+  .tr .val small{font-size:.85rem;color:var(--muted);font-weight:600}
+  .tr .note{color:var(--muted);font-size:.87rem}
+  .token-note{grid-column:1/-1;color:var(--muted);font-size:.9rem;margin:0}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line-soft)}
+  th{font-size:.78rem;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+  th:first-child,td:first-child{text-align:left}
+  td{font-family:var(--mono);font-weight:600}
+  td:first-child{font-weight:800}
+  tr.sel td{background:#26230f;color:var(--volt)}
+  tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--volt)}
+  .tbl-cap{color:var(--muted);font-size:.86rem;margin:10px 0 0}
+
+  /* MCB + hemat */
+  .duo{display:grid;gap:14px}
+  @media (min-width:820px){.duo{grid-template-columns:1fr 1.35fr;align-items:start}}
+  .mcb-status{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .mcb-badge{font-weight:800;padding:7px 14px;border-radius:999px;font-size:.95rem}
+  .mcb-badge.ok{background:#14532d;color:#bbf7d0}
+  .mcb-badge.warn{background:#713f12;color:#fde68a}
+  .mcb-badge.bad{background:#7f1d2d;color:#ffe4e6}
+  .mcb-nums{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--muted)}
+  .mcb-nums b{color:var(--ink);font-size:1.15rem}
+  .gauge{position:relative;height:22px;border-radius:8px;background:#262b36;margin:16px 0 8px;overflow:visible}
+  .gauge i{display:block;height:100%;border-radius:8px;transition:width .55s cubic-bezier(.22,1,.36,1),background .3s;min-width:3px}
+  .gauge .mark{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink);opacity:.75}
+  .gauge .mark span{position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-size:.72rem;color:var(--muted);font-family:var(--mono);white-space:nowrap}
+  .gauge-scale{display:flex;justify-content:space-between;color:var(--faint);font-size:.78rem;font-family:var(--mono)}
+  .mcb-note{color:var(--muted);font-size:.9rem;margin:12px 0 0}
+
+  .hemat-list{display:flex;flex-direction:column;gap:10px}
+  .hemat{
+    display:flex;align-items:center;gap:13px;width:100%;text-align:left;min-height:64px;
+    background:var(--panel);border:1.5px solid var(--line-soft);border-radius:14px;color:var(--ink);padding:12px 14px;
+    transition:border-color .15s,background .15s;
+  }
+  .hemat .h-txt{flex:1;min-width:0}
+  .hemat .h-name{font-weight:700;display:block}
+  .hemat .h-save{display:block;color:var(--muted);font-size:.87rem;font-variant-numeric:tabular-nums}
+  .hemat .h-save b{color:var(--ok);font-family:var(--mono)}
+  .switch{flex:none;width:54px;height:32px;border-radius:999px;background:#39404f;position:relative;transition:background .2s}
+  .switch::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#e7eaf0;transition:transform .2s}
+  .hemat[aria-pressed="true"]{border-color:#2f7d4f;background:#12241a}
+  .hemat[aria-pressed="true"] .switch{background:#22c55e}
+  .hemat[aria-pressed="true"] .switch::after{transform:translateX(22px)}
+  .hemat:disabled{opacity:.45;cursor:not-allowed}
+  .hemat-total{
+    margin-top:14px;padding:15px;border-radius:14px;background:#12241a;border:1px solid #24513a;
+    display:flex;flex-wrap:wrap;gap:8px 22px;align-items:baseline;
+  }
+  .hemat-total .lab{color:#b7e4c7;font-weight:700}
+  .hemat-total .big{font-family:var(--mono);font-weight:800;font-size:1.45rem;color:var(--ok);font-variant-numeric:tabular-nums}
+  .hemat-total .after{color:#d8f3e2;font-variant-numeric:tabular-nums}
+  .hemat-total .after b{font-family:var(--mono)}
+
+  /* actions + footer */
+  .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:34px}
+  .actions .btn{flex:1;min-width:220px}
+  .disclaimer{
+    margin-top:26px;padding:15px 17px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font-size:.9rem;
+  }
+  .disclaimer b{color:var(--ink)}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    .lcd.low{animation:none;box-shadow:0 0 0 4px rgba(251,113,133,.6)}
+    .bar i,.gauge i,.switch,.switch::after{transition:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="minibar" id="minibar">
+  <div class="minibar-in">
+    <span class="dot" aria-hidden="true"></span>
+    <span class="mb-main" id="mbCost">Rp0/bln</span>
+    <span class="mb-sub" id="mbKwh">0,00 kWh/hari</span>
+    <span class="mb-token" id="mbToken">Token <b>—</b></span>
+  </div>
+</div>
+
+<main class="wrap">
+  <header class="intro">
+    <h1>Token cepat habis? <span class="bang">Cari biang borosnya.</span></h1>
+    <p>Catat peralatan di rumah, lalu lihat siapa yang diam-diam menggerogoti token: berapa <b>kWh per hari</b>, berapa <b>rupiah per bulan</b>, dan token <b>Rp100 ribu</b> sebenarnya bertahan berapa hari.</p>
+  </header>
+
+  <!-- LCD -->
+  <div class="meter" aria-label="Ringkasan pemakaian listrik">
+    <div class="meter-head">
+      <span>Meteran prabayar — ringkasan rumahmu</span>
+      <span class="leds" aria-hidden="true"><span class="led on"></span><span class="led" id="ledWarn"></span><span class="led red" id="ledBad"></span></span>
+    </div>
+    <div class="lcd" id="lcd">
+      <div class="lcd-grid">
+        <div>
+          <div class="lab">Pemakaian</div>
+          <div class="val"><span id="lcdKwhDay">0,00</span> <small>kWh/hari</small></div>
+          <div class="sub" id="lcdKwhMonth">0,00 kWh/bulan</div>
+        </div>
+        <div>
+          <div class="lab">Biaya per bulan</div>
+          <div class="val" id="lcdCostMonth">Rp0</div>
+          <div class="sub" id="lcdCostDay">Rp0 per hari</div>
+        </div>
+      </div>
+      <div class="lcd-warn" id="lcdWarn" role="alert"></div>
+    </div>
+    <div class="meter-foot">
+      <span>Golongan <b id="footGol">—</b></span>
+      <span>Tarif <b id="footTarif">—</b></span>
+      <span>Termasuk pajak daerah (PPJ) <b id="footPpj">10%</b></span>
+      <span><b id="footItems">0</b> peralatan tercatat</span>
+    </div>
+  </div>
+
+  <!-- 1 Golongan -->
+  <section aria-labelledby="h-gol">
+    <div class="sec-head"><span class="step" aria-hidden="true">1</span><h2 id="h-gol">Daya tersambung di rumahmu</h2></div>
+    <p class="sec-sub">Pilih sesuai yang tertera di meteran atau struk token. Tarif PLN Triwulan IV 2026.</p>
+    <div class="gol-grid" id="golGrid" role="group" aria-label="Pilihan golongan tarif"></div>
+    <div class="ppj-row">
+      <div class="card field">
+        <label for="ppj">Pajak daerah (PPJ/PBJT): <span id="ppjLabel">10%</span></label>
+        <p class="hint">Pajak penerangan jalan dari pemerintah daerah, maks 10% dan beda tiap daerah. Cek struk tokenmu kalau ragu.</p>
+        <div class="slider-line">
+          <input type="range" id="ppj" min="0" max="10" step="0.5" value="10" aria-describedby="ppjLabel">
+          <span class="ppj-val" id="ppjVal">10%</span>
+        </div>
+      </div>
+      <div class="card field">
+        <label for="admin">Biaya admin beli token</label>
+        <p class="hint">Per transaksi, tergantung tempat beli (bank, e-wallet, loket). Isi 0 kalau gratis.</p>
+        <div class="money-in"><span>Rp</span><input id="admin" type="number" inputmode="numeric" min="0" step="500" value="0"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 Preset -->
+  <section aria-labelledby="h-preset">
+    <div class="sec-head"><span class="step" aria-hidden="true">2</span><h2 id="h-preset">Mulai dari profil yang mirip</h2></div>
+    <p class="sec-sub">Preset mengisi daftar peralatan sekaligus golongannya. Setelah itu bebas diubah sesuka hati — semua angka langsung ikut berubah.</p>
+    <div class="preset-row" id="presetRow" role="group" aria-label="Preset profil rumah"></div>
+  </section>
+
+  <!-- 3 Ranking -->
+  <section aria-labelledby="h-rank">
+    <div class="sec-head"><span class="step" aria-hidden="true">3</span><h2 id="h-rank">Biang Boros</h2></div>
+    <p class="sec-sub">Diurutkan dari yang paling mahal per bulan. Yang paling atas biasanya bukan yang dayanya paling besar — tapi yang paling lama menyala.</p>
+    <div class="card">
+      <div class="rank-list" id="rankList"></div>
+      <div class="insight" id="insight" hidden></div>
+    </div>
+  </section>
+
+  <!-- 4 Inventory -->
+  <section aria-labelledby="h-inv">
+    <div class="sec-head"><span class="step" aria-hidden="true">4</span><h2 id="h-inv">Peralatan di rumah</h2></div>
+    <p class="sec-sub">Ubah watt, jam menyala per hari, jumlah, dan <b>duty cycle</b> — persentase waktu alat benar-benar menarik daya penuh (kulkas dan dispenser menyala-mati sendiri, jadi tidak 100% terus).</p>
+    <div class="inv-grid" id="invGrid"></div>
+    <div class="card add-box">
+      <h3>Tambah peralatan</h3>
+      <p>Ketuk untuk menambahkan. Kalau sudah ada di daftar, jumlahnya yang bertambah.</p>
+      <div class="chips" id="chips"></div>
+      <div class="custom-row">
+        <input id="customName" type="text" placeholder="Nama alat lain, mis. Air fryer" aria-label="Nama peralatan khusus" maxlength="40">
+        <button class="btn ghost" id="addCustom" type="button">Tambah alat ini</button>
+      </div>
+      <div class="feedback" id="addFeedback" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- 5 Token -->
+  <section aria-labelledby="h-token">
+    <div class="sec-head"><span class="step" aria-hidden="true">5</span><h2 id="h-token">Token segini, bertahan berapa hari?</h2></div>
+    <p class="sec-sub">Nominal yang kamu bayar dipotong biaya admin dan pajak daerah dulu, sisanya baru jadi kWh. Di sinilah token terasa “kok cepat habis”.</p>
+    <div class="denom-row" id="denomRow" role="group" aria-label="Pilihan nominal token"></div>
+    <div class="token-grid">
+      <div class="card">
+        <div class="field" style="margin-bottom:16px">
+          <label for="customNominal">Atau nominal lain</label>
+          <div class="money-in"><span>Rp</span><input id="customNominal" type="number" inputmode="numeric" min="0" step="5000" placeholder="mis. 75000"></div>
+        </div>
+        <div class="token-result">
+          <div class="tr">
+            <div class="lab">kWh bersih didapat</div>
+            <div class="val" id="tokKwh">0,00 <small>kWh</small></div>
+            <div class="note" id="tokBreakdown">—</div>
+          </div>
+          <div class="tr">
+            <div class="lab">Bertahan</div>
+            <div class="val" id="tokDays">—</div>
+            <div class="note" id="tokPerDay">—</div>
+          </div>
+          <div class="tr">
+            <div class="lab">Perkiraan habis</div>
+            <div class="val" id="tokDate" style="font-size:clamp(1.05rem,4.4vw,1.35rem)">—</div>
+            <div class="note">Dihitung dari hari ini, pemakaian dianggap sama tiap hari.</div>
+          </div>
+          <div class="tr">
+            <div class="lab">Setara biaya</div>
+            <div class="val" id="tokEquiv" style="font-size:clamp(1.05rem,4.4vw,1.35rem)">—</div>
+            <div class="note">Kalau pola pemakaian tidak berubah.</div>
+          </div>
+          <p class="token-note" id="tokNote"></p>
+        </div>
+      </div>
+      <div class="card">
+        <table aria-label="Perbandingan semua nominal token">
+          <thead><tr><th scope="col">Nominal</th><th scope="col">kWh bersih</th><th scope="col">Bertahan</th></tr></thead>
+          <tbody id="denomTable"></tbody>
+        </table>
+        <p class="tbl-cap">Nominal besar tidak lebih murah per kWh — tarifnya sama. Keuntungannya cuma biaya admin yang lebih jarang dibayar.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 MCB + Hemat -->
+  <section aria-labelledby="h-mcb">
+    <div class="sec-head"><span class="step" aria-hidden="true">6</span><h2 id="h-mcb">MCB aman? Bisa hemat di mana?</h2></div>
+    <p class="sec-sub">Dua cek terakhir: apakah beban puncakmu rawan membuat MCB jepret, dan kebiasaan kecil apa yang paling terasa hematnya.</p>
+    <div class="duo">
+      <div class="card">
+        <h3 style="margin:0 0 12px">Cek MCB</h3>
+        <div class="mcb-status">
+          <span class="mcb-badge ok" id="mcbBadge">Aman</span>
+          <span class="mcb-nums"><b id="mcbPeak">0 W</b> dari <span id="mcbVa">0 VA</span> (<span id="mcbPct">0%</span>)</span>
+        </div>
+        <div class="gauge" role="img" id="mcbGauge" aria-label="Indikator beban puncak terhadap daya tersambung">
+          <i id="mcbFill" style="width:0%;background:var(--ok)"></i>
+          <span class="mark" style="left:80%"><span>80%</span></span>
+        </div>
+        <div class="gauge-scale"><span>0</span><span id="mcbScaleMax">0 VA</span></div>
+        <p class="mcb-note" id="mcbNote"></p>
+        <p class="mcb-note">Asumsi terburuk: <b>semua peralatan menyala bersamaan</b> pada daya penuh. Ini perkiraan kasar — faktor daya dan lonjakan awal (mis. kompresor AC) tidak dihitung.</p>
+      </div>
+      <div>
+        <div class="hemat-list" id="hematList"></div>
+        <div class="hemat-total" id="hematTotal">
+          <span class="lab">Total hemat</span>
+          <span class="big" id="hematSave">Rp0/bln</span>
+          <span class="after">Biaya jadi <b id="hematAfter">Rp0</b>/bulan</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="actions">
+    <button class="btn" id="copyBtn" type="button">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+      <span id="copyLabel">Salin ringkasan buat WhatsApp</span>
+    </button>
+    <button class="btn ghost" id="resetBtn" type="button">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+      Ulangi dari preset Keluarga
+    </button>
+  </div>
+  <div class="feedback" id="copyFeedback" aria-live="polite"></div>
+
+  <p class="disclaimer"><b>Catatan:</b> TOKEN! bukan aplikasi resmi PLN. Tarif memakai tarif PLN Triwulan IV 2026 dan hasilnya <b>perkiraan</b> — pemakaian asli berubah mengikuti cuaca, kebiasaan, dan kondisi alat. Daya tiap alat juga bisa beda dari angka bawaan di sini; cek label di alatmu untuk hasil paling akurat.</p>
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- data ---------------- */
+  var GOLONGAN = [
+    {id:"450-sub",  va:450,  label:"450 VA",   kind:"Subsidi",            tarif:415},
+    {id:"900-sub",  va:900,  label:"900 VA",   kind:"Subsidi",            tarif:605},
+    {id:"900-rtm",  va:900,  label:"900 VA",   kind:"RTM · nonsubsidi",   tarif:1352},
+    {id:"1300",     va:1300, label:"1.300 VA", kind:"Nonsubsidi",         tarif:1444.70},
+    {id:"2200",     va:2200, label:"2.200 VA", kind:"Nonsubsidi",         tarif:1444.70},
+    {id:"3500",     va:3500, label:"3.500 VA", kind:"Nonsubsidi",         tarif:1699.53}
+  ];
+
+  var CATALOG = [
+    {id:"ac1",      name:"AC 1 PK",        watt:750, hours:8,   qty:1, duty:75},
+    {id:"ac05",     name:"AC 1/2 PK",      watt:400, hours:8,   qty:1, duty:75},
+    {id:"kulkas",   name:"Kulkas",         watt:100, hours:24,  qty:1, duty:60},
+    {id:"mesincuci",name:"Mesin cuci",     watt:350, hours:1,   qty:1, duty:80},
+    {id:"pompa",    name:"Pompa air",      watt:250, hours:1,   qty:1, duty:100},
+    {id:"heater",   name:"Water heater",   watt:800, hours:1,   qty:1, duty:100},
+    {id:"rice",     name:"Rice cooker",    watt:400, hours:2,   qty:1, duty:50},
+    {id:"tv",       name:"TV LED",         watt:80,  hours:5,   qty:1, duty:100},
+    {id:"kipas",    name:"Kipas angin",    watt:50,  hours:8,   qty:1, duty:100},
+    {id:"lampu",    name:"Lampu LED",      watt:10,  hours:8,   qty:4, duty:100},
+    {id:"setrika",  name:"Setrika",        watt:350, hours:0.5, qty:1, duty:80},
+    {id:"dispenser",name:"Dispenser",      watt:300, hours:24,  qty:1, duty:30},
+    {id:"pc",       name:"Komputer/PC",    watt:300, hours:6,   qty:1, duty:80},
+    {id:"charger",  name:"Charger HP",     watt:15,  hours:3,   qty:2, duty:100},
+    {id:"freezer",  name:"Freezer",        watt:150, hours:24,  qty:1, duty:70},
+    {id:"oven",     name:"Oven/microwave", watt:900, hours:0.5, qty:1, duty:90}
+  ];
+
+  function item(catId, overrides){
+    var c = null;
+    for (var i=0;i<CATALOG.length;i++) if (CATALOG[i].id===catId) c = CATALOG[i];
+    var it = {uid:nextUid(), catalogId:catId, name:c.name, watt:c.watt, hours:c.hours, qty:c.qty, duty:c.duty};
+    if (overrides) for (var k in overrides) it[k]=overrides[k];
+    return it;
+  }
+
+  var PRESETS = [
+    {id:"kos", name:"Anak Kos", golongan:"900-rtm",
+     desc:"Kamar kos: kipas, laptop, rice cooker kecil. Tanpa AC.",
+     build:function(){ return [
+       item("kipas",{hours:10}), item("lampu",{qty:2,hours:8}),
+       {uid:nextUid(),catalogId:null,name:"Laptop",watt:65,hours:6,qty:1,duty:80},
+       item("rice",{hours:1.5,duty:40}), item("charger",{qty:1,hours:3}),
+       item("setrika",{hours:0.3})
+     ];}},
+    {id:"kontrakan", name:"Kontrakan", golongan:"1300",
+     desc:"Rumah kontrakan kecil: satu AC 1/2 PK, kulkas, dispenser.",
+     build:function(){ return [
+       item("ac05",{hours:8}), item("kulkas"), item("dispenser"),
+       item("mesincuci",{hours:1}), item("pompa",{hours:1}),
+       item("rice",{hours:2.5,duty:45}), item("tv",{hours:5}),
+       item("kipas",{hours:6}), item("lampu",{qty:4,hours:8}),
+       item("setrika",{hours:0.5}), item("charger",{qty:2,hours:3})
+     ];}},
+    {id:"keluarga", name:"Keluarga", golongan:"2200",
+     desc:"Rumah keluarga: dua AC 1 PK, water heater, PC, oven.",
+     build:function(){ return [
+       item("ac1",{qty:2,hours:8}), item("kulkas"), item("dispenser"),
+       item("heater",{hours:1}), item("mesincuci",{hours:1.5}),
+       item("pompa",{hours:1.5}), item("rice",{hours:3,duty:40}),
+       item("tv",{hours:6}), item("kipas",{qty:2,hours:8}),
+       item("lampu",{qty:8,hours:8}), item("pc",{hours:4}),
+       item("setrika",{hours:0.5}), item("charger",{qty:4,hours:3}),
+       item("oven",{hours:0.5})
+     ];}}
+  ];
+
+  var DENOMS = [20000,50000,100000,200000,500000,1000000];
+
+  var HEMAT = [
+    {id:"ac2c",    name:"AC naik 2°C",                    pct:0.10, match:["ac1","ac05"], names:["ac ","ac-","air conditioner"], why:"10% energi AC"},
+    {id:"disp",    name:"Matikan dispenser malam hari",   pct:0.40, match:["dispenser"],  names:["dispenser"],     why:"40% energi dispenser"},
+    {id:"led",     name:"Ganti lampu ke LED hemat",       pct:0.50, match:["lampu"],      names:["lampu"],         why:"50% energi lampu"},
+    {id:"timerwh", name:"Timer water heater",             pct:0.50, match:["heater"],     names:["water heater"],  why:"50% energi water heater"},
+    {id:"kulkas",  name:"Kulkas jangan terlalu dingin",   pct:0.15, match:["kulkas","freezer"], names:["kulkas","freezer"], why:"15% energi kulkas & freezer"}
+  ];
+
+  /* ---------------- state ---------------- */
+  var uidCounter = 1;
+  function nextUid(){ return uidCounter++; }
+
+  var state = {
+    golonganId:"2200", ppj:10, admin:0,
+    items:[], presetId:"keluarga",
+    nominal:100000, customNominal:null,
+    hemat:{}
+  };
+
+  /* ---------------- formatting ---------------- */
+  var nfRp  = new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0});
+  var nfNum = new Intl.NumberFormat("id-ID",{maximumFractionDigits:0});
+  var nf2   = new Intl.NumberFormat("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2});
+  var nf1   = new Intl.NumberFormat("id-ID",{minimumFractionDigits:1,maximumFractionDigits:1});
+  var nfTarif = new Intl.NumberFormat("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2});
+  function tarifFmt(n){ return Number.isInteger(n) ? nfNum.format(n) : nfTarif.format(n); }
+  function rp(n){ return nfRp.format(Math.round(n)); }
+  function kwh(n){ return nf2.format(n); }
+  function pctFmt(n){ return nf1.format(n).replace(",0","") + "%"; }
+  function daysFmt(d){
+    if (!isFinite(d)) return "—";
+    if (d < 1) return nf1.format(d) + " hari";
+    if (d < 30) return nf1.format(d) + " hari";
+    return nfNum.format(Math.round(d)) + " hari";
+  }
+  function esc(s){ return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+  function $(id){ return document.getElementById(id); }
+  var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------------- math ---------------- */
+  function golongan(){
+    for (var i=0;i<GOLONGAN.length;i++) if (GOLONGAN[i].id===state.golonganId) return GOLONGAN[i];
+    return GOLONGAN[0];
+  }
+  function num(v){ var n = parseFloat(v); return isFinite(n) && n>0 ? n : 0; }
+  function itemKwhDay(it){ return num(it.watt)*num(it.hours)*num(it.qty)*(num(it.duty)/100)/1000; }
+  function itemCostMonth(it, tarif, ppj){ return itemKwhDay(it)*30*tarif*(1+ppj/100); }
+
+  function totals(){
+    var g = golongan();
+    var kwhDay = 0, peak = 0;
+    state.items.forEach(function(it){
+      kwhDay += itemKwhDay(it);
+      peak += num(it.watt)*num(it.qty);
+    });
+    var costMonth = kwhDay*30*g.tarif*(1+state.ppj/100);
+    return {gol:g, kwhDay:kwhDay, kwhMonth:kwhDay*30, costMonth:costMonth,
+            costDay:costMonth/30, peak:peak};
+  }
+  function tokenKwh(nominal){
+    var g = golongan();
+    var bersih = Math.max(0, nominal - state.admin);
+    return bersih/(1+state.ppj/100)/g.tarif;
+  }
+  function tokenDays(nominal, kwhDay){
+    if (kwhDay <= 0) return Infinity;
+    return tokenKwh(nominal)/kwhDay;
+  }
+
+  /* ---------------- build static controls ---------------- */
+  var golGrid = $("golGrid");
+  GOLONGAN.forEach(function(g){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "gol"; b.dataset.id = g.id;
+    b.setAttribute("aria-pressed","false");
+    b.innerHTML = '<span class="va">'+g.label+'</span><span class="kind">'+g.kind+'</span>' +
+      '<span class="tarif">Rp'+tarifFmt(g.tarif)+' <small>/kWh</small></span>';
+    b.addEventListener("click",function(){ state.golonganId = g.id; render(); });
+    golGrid.appendChild(b);
+  });
+
+  var presetIcons = {
+    kos:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffd60a" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M10 21v-6h4v6"/></svg>',
+    kontrakan:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffd60a" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 11 12 3l9 8"/><path d="M5 10v11h14V10"/><path d="M10 21v-5h4v5"/></svg>',
+    keluarga:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffd60a" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 15.2c2.3.2 4 1.9 4.5 4.8"/></svg>'
+  };
+  var presetRow = $("presetRow");
+  PRESETS.forEach(function(p){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "preset"; b.dataset.id = p.id;
+    b.setAttribute("aria-pressed","false");
+    b.innerHTML = '<span class="p-name">'+presetIcons[p.id]+esc(p.name)+'</span><span class="p-desc">'+esc(p.desc)+'</span>';
+    b.addEventListener("click",function(){ applyPreset(p.id, true); });
+    presetRow.appendChild(b);
+  });
+
+  var chips = $("chips");
+  CATALOG.forEach(function(c){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip";
+    b.innerHTML = '<span class="plus" aria-hidden="true">+</span> '+esc(c.name)+' <span class="w">'+nfNum.format(c.watt)+' W</span>';
+    b.setAttribute("aria-label","Tambah "+c.name+" "+c.watt+" watt");
+    b.addEventListener("click",function(){
+      var existing = null;
+      state.items.forEach(function(it){ if (it.catalogId===c.id) existing = it; });
+      if (existing){
+        existing.qty = num(existing.qty)+1;
+        feedback("Jumlah "+c.name+" jadi "+existing.qty+".", false);
+        renderInventory(); render();
+      } else {
+        state.items.push(item(c.id));
+        state.presetId = null;
+        feedback(c.name+" ditambahkan ke daftar. Atur jam menyalanya di kartu peralatan.", false);
+        renderInventory(); render();
+      }
+    });
+    chips.appendChild(b);
+  });
+
+  var denomRow = $("denomRow");
+  DENOMS.forEach(function(d){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "denom"; b.dataset.nominal = d;
+    b.setAttribute("aria-pressed","false");
+    b.innerHTML = rp(d).replace("Rp","Rp") + "<small>token</small>";
+    b.addEventListener("click",function(){
+      state.nominal = d; state.customNominal = null;
+      $("customNominal").value = "";
+      render();
+    });
+    denomRow.appendChild(b);
+  });
+
+  var hematList = $("hematList");
+  HEMAT.forEach(function(h){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "hemat"; b.dataset.id = h.id;
+    b.setAttribute("aria-pressed","false");
+    b.innerHTML = '<span class="h-txt"><span class="h-name">'+esc(h.name)+'</span>' +
+      '<span class="h-save"></span></span><span class="switch" aria-hidden="true"></span>';
+    b.addEventListener("click",function(){
+      state.hemat[h.id] = !state.hemat[h.id];
+      render();
+    });
+    hematList.appendChild(b);
+  });
+
+  /* ---------------- inventory ---------------- */
+  var invGrid = $("invGrid");
+  function renderInventory(){
+    invGrid.innerHTML = "";
+    if (!state.items.length){
+      invGrid.innerHTML = '<div class="card empty" style="grid-column:1/-1">Belum ada peralatan tercatat. Tambahkan dari katalog di bawah, atau pilih preset di atas.</div>';
+      return;
+    }
+    state.items.forEach(function(it){
+      var card = document.createElement("div");
+      card.className = "item"; card.dataset.uid = it.uid;
+      card.innerHTML =
+        '<div class="item-head">' +
+          '<input class="item-name" type="text" maxlength="40" value="'+esc(it.name)+'" aria-label="Nama peralatan">' +
+          '<button class="del" type="button" aria-label="Hapus '+esc(it.name)+'">' +
+            '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/></svg>' +
+          '</button>' +
+        '</div>' +
+        '<div class="item-fields">' +
+          field("watt","Watt",it.watt,0,10000,10) +
+          field("hours","Jam/hari",it.hours,0,24,0.5) +
+          field("qty","Jumlah",it.qty,0,99,1) +
+          field("duty","Duty %",it.duty,0,100,5) +
+        '</div>' +
+        '<div class="item-foot"><span class="use"></span><span class="cost"></span></div>';
+      invGrid.appendChild(card);
+    });
+    updateItemFoots();
+    function field(key,label,val,min,max,step){
+      return '<div class="num"><label>'+label+'</label>' +
+        '<input type="number" inputmode="decimal" data-key="'+key+'" value="'+val+'" min="'+min+'" max="'+max+'" step="'+step+'" aria-label="'+label+'"></div>';
+    }
+  }
+  function findItem(uid){
+    for (var i=0;i<state.items.length;i++) if (state.items[i].uid===uid) return state.items[i];
+    return null;
+  }
+  function updateItemFoots(){
+    var g = golongan();
+    var cards = invGrid.querySelectorAll(".item");
+    cards.forEach(function(card){
+      var it = findItem(parseInt(card.dataset.uid,10));
+      if (!it) return;
+      var kd = itemKwhDay(it);
+      card.querySelector(".use").innerHTML = "<b>"+kwh(kd)+"</b> kWh/hari";
+      card.querySelector(".cost").innerHTML = "<b>"+rp(itemCostMonth(it,g.tarif,state.ppj))+"</b>/bulan";
+    });
+  }
+  invGrid.addEventListener("input",function(e){
+    var card = e.target.closest(".item");
+    if (!card) return;
+    var it = findItem(parseInt(card.dataset.uid,10));
+    if (!it) return;
+    if (e.target.classList.contains("item-name")){
+      it.name = e.target.value;
+      state.presetId = null;
+      render();
+      return;
+    }
+    var key = e.target.dataset.key;
+    if (!key) return;
+    it[key] = e.target.value === "" ? 0 : parseFloat(e.target.value);
+    if (!isFinite(it[key])) it[key] = 0;
+    state.presetId = null;
+    render();
+  });
+  invGrid.addEventListener("change",function(e){
+    var card = e.target.closest(".item");
+    if (!card || !e.target.dataset.key) return;
+    var it = findItem(parseInt(card.dataset.uid,10));
+    if (!it) return;
+    var key = e.target.dataset.key;
+    var limits = {watt:[0,10000],hours:[0,24],qty:[0,99],duty:[0,100]};
+    var lim = limits[key];
+    it[key] = Math.min(lim[1], Math.max(lim[0], num(it[key])));
+    e.target.value = it[key];
+    render();
+  });
+  invGrid.addEventListener("click",function(e){
+    var btn = e.target.closest(".del");
+    if (!btn) return;
+    var card = btn.closest(".item");
+    var uid = parseInt(card.dataset.uid,10);
+    var it = findItem(uid);
+    state.items = state.items.filter(function(x){ return x.uid!==uid; });
+    state.presetId = null;
+    feedback((it?it.name:"Peralatan")+" dihapus dari daftar.", false);
+    renderInventory(); render();
+  });
+
+  function feedback(msg, isErr){
+    var el = $("addFeedback");
+    el.textContent = msg;
+    el.className = "feedback" + (isErr ? " err" : "");
+  }
+
+  $("addCustom").addEventListener("click",addCustom);
+  $("customName").addEventListener("keydown",function(e){ if (e.key==="Enter") addCustom(); });
+  function addCustom(){
+    var input = $("customName");
+    var name = input.value.trim();
+    if (!name){
+      feedback("Isi dulu nama alatnya, mis. Air fryer atau Akuarium.", true);
+      input.focus();
+      return;
+    }
+    state.items.push({uid:nextUid(),catalogId:null,name:name,watt:100,hours:1,qty:1,duty:100});
+    state.presetId = null;
+    input.value = "";
+    feedback(name+" ditambahkan (bawaan 100 W, 1 jam/hari — sesuaikan di kartunya).", false);
+    renderInventory(); render();
+  }
+
+  /* ---------------- controls ---------------- */
+  $("ppj").addEventListener("input",function(e){
+    state.ppj = parseFloat(e.target.value) || 0;
+    render();
+  });
+  $("admin").addEventListener("input",function(e){
+    state.admin = Math.max(0, parseFloat(e.target.value) || 0);
+    render();
+  });
+  $("customNominal").addEventListener("input",function(e){
+    var v = parseFloat(e.target.value);
+    if (isFinite(v) && v>0){ state.customNominal = v; state.nominal = v; }
+    else { state.customNominal = null; }
+    render();
+  });
+
+  function applyPreset(id, animate){
+    var p = null;
+    PRESETS.forEach(function(x){ if (x.id===id) p = x; });
+    if (!p) return;
+    var before = totals();
+    state.items = p.build();
+    state.golonganId = p.golongan;
+    state.presetId = id;
+    renderInventory();
+    render();
+    if (animate && !reducedMotion) animateLcd(before, totals());
+  }
+
+  var lcdAnim = null;
+  function animateLcd(from, to){
+    if (lcdAnim) cancelAnimationFrame(lcdAnim);
+    var start = null, dur = 650;
+    function step(ts){
+      if (!start) start = ts;
+      var t = Math.min(1,(ts-start)/dur);
+      var ease = 1-Math.pow(1-t,3);
+      var kd = from.kwhDay + (to.kwhDay-from.kwhDay)*ease;
+      var cm = from.costMonth + (to.costMonth-from.costMonth)*ease;
+      $("lcdKwhDay").textContent = kwh(kd);
+      $("lcdCostMonth").textContent = rp(cm);
+      if (t<1) lcdAnim = requestAnimationFrame(step);
+      else { lcdAnim = null; render(); }
+    }
+    lcdAnim = requestAnimationFrame(step);
+  }
+
+  $("resetBtn").addEventListener("click",function(){
+    state.ppj = 10; state.admin = 0; state.nominal = 100000;
+    state.customNominal = null; state.hemat = {};
+    $("ppj").value = 10; $("admin").value = 0; $("customNominal").value = "";
+    applyPreset("keluarga", true);
+    feedback("Sudah diulang dari preset Keluarga.", false);
+    window.scrollTo({top:0,behavior:reducedMotion?"auto":"smooth"});
+  });
+
+  /* ---------------- copy summary ---------------- */
+  $("copyBtn").addEventListener("click",function(){
+    var t = totals();
+    var sorted = ranked();
+    var top = sorted.length ? sorted[0] : null;
+    var k100 = tokenKwh(100000);
+    var d100 = tokenDays(100000, t.kwhDay);
+    var lines = [
+      "TOKEN! — Audit Listrik Rumah",
+      "Golongan: " + t.gol.label + " (" + t.gol.kind + "), tarif Rp" + tarifFmt(t.gol.tarif) + "/kWh, pajak daerah " + pctFmt(state.ppj),
+      "Pemakaian: " + kwh(t.kwhDay) + " kWh/hari (" + kwh(t.kwhMonth) + " kWh/bulan)",
+      "Biaya: " + rp(t.costMonth) + "/bulan (" + rp(t.costDay) + "/hari)",
+      top ? "Biang boros #1: " + top.it.name + " — " + rp(top.cost) + "/bulan (" + pctFmt(top.share) + " dari total)"
+          : "Biang boros #1: belum ada peralatan tercatat",
+      "Token Rp100.000 = " + kwh(k100) + " kWh bersih, bertahan " +
+        (isFinite(d100) ? "±" + daysFmt(d100) : "lama (pemakaian masih nol)"),
+      "Perkiraan dengan tarif PLN Triwulan IV 2026."
+    ];
+    var text = lines.join("\n");
+    function done(ok){
+      $("copyLabel").textContent = ok ? "Tersalin! Tinggal tempel di WhatsApp" : "Gagal menyalin — coba lagi";
+      $("copyFeedback").textContent = ok ? "Ringkasan tersalin. Tempel di chat WhatsApp mana pun." : "";
+      $("copyFeedback").className = "feedback" + (ok ? "" : " err");
+      setTimeout(function(){ $("copyLabel").textContent = "Salin ringkasan buat WhatsApp"; }, 3200);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){done(true);},function(){fallback();});
+    } else fallback();
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch(e){ ok = false; }
+      document.body.removeChild(ta);
+      done(ok);
+    }
+  });
+
+  /* ---------------- ranking + insight ---------------- */
+  function ranked(){
+    var g = golongan();
+    var t = totals();
+    var rows = state.items.map(function(it){
+      var cost = itemCostMonth(it,g.tarif,state.ppj);
+      return {it:it, kwhDay:itemKwhDay(it), cost:cost,
+              share: t.costMonth>0 ? cost/t.costMonth*100 : 0};
+    }).filter(function(r){ return r.cost>0; });
+    rows.sort(function(a,b){ return b.cost-a.cost; });
+    return rows;
+  }
+  function sumCost(matchIds, nameParts){
+    var g = golongan(); var sum = 0; var found = false;
+    state.items.forEach(function(it){
+      var hit = matchIds.indexOf(it.catalogId) >= 0;
+      if (!hit && it.name){
+        var n = it.name.toLowerCase();
+        nameParts.forEach(function(p){ if (n.indexOf(p)>=0) hit = true; });
+      }
+      if (hit){ found = true; sum += itemCostMonth(it,g.tarif,state.ppj); }
+    });
+    return {found:found, cost:sum};
+  }
+
+  function renderRanking(){
+    var rows = ranked();
+    var list = $("rankList");
+    var insight = $("insight");
+    if (!rows.length){
+      list.innerHTML = '<div class="empty">Belum ada pemakaian tercatat. Tambahkan peralatan di langkah 4, nanti peringkat borosnya muncul di sini.</div>';
+      insight.hidden = true;
+      return;
+    }
+    var max = rows[0].cost;
+    list.innerHTML = rows.map(function(r,i){
+      var it = r.it;
+      return '<div class="rank-row'+(i===0?" top":"")+'">' +
+        '<div class="rank-top"><span class="rank-no">#'+(i+1)+'</span>' +
+        '<span class="rank-name">'+esc(it.name||"Tanpa nama")+'</span>' +
+        (i===0 ? '<span class="rank-badge">Biang boros</span>' : '') +
+        '<span class="rank-cost">'+rp(r.cost)+' <small>/bln</small></span></div>' +
+        '<div class="rank-meta">'+kwh(r.kwhDay)+' kWh/hari · '+pctFmt(r.share)+' dari total · '+
+          nfNum.format(num(it.watt))+' W × '+num(it.qty)+' · '+nf1.format(num(it.hours)).replace(",0","")+' jam/hari · duty '+num(it.duty)+'%</div>' +
+        '<div class="bar" aria-hidden="true"><i style="width:'+Math.max(2,r.cost/max*100)+'%"></i></div>' +
+      '</div>';
+    }).join("");
+
+    var ac = sumCost(["ac1","ac05"],["ac "]);
+    var kulkasOnly = sumCost(["kulkas"],["kulkas"]);
+    var freezerOnly = sumCost(["freezer"],["freezer"]);
+    var cold = sumCost(["kulkas","freezer"],["kulkas","freezer"]);
+    var coldLabel = kulkasOnly.found && freezerOnly.found ? "Kulkas & freezer"
+      : freezerOnly.found ? "Freezer" : "Kulkas";
+    var disp = sumCost(["dispenser"],["dispenser"]);
+    var msg = "";
+    if (ac.found && cold.found && ac.cost>0 && cold.cost>0){
+      var ratio = Math.round(cold.cost/ac.cost*100);
+      msg = "<b>"+coldLabel+" vs AC:</b> yang dingin-dingin jalan 24 jam nonstop menelan <b>"+rp(cold.cost)+"/bulan</b> — setara <b>"+ratio+"%</b> dari biaya AC ("+rp(ac.cost)+"/bulan). Dayanya kecil, tapi tidak pernah istirahat, makanya sering luput dari perhatian.";
+    } else if (disp.found && rows[0] && disp.cost >= rows[0].cost*0.5 && disp.cost>0){
+      msg = "<b>Dispenser jangan diremehkan:</b> pemanas airnya menyala-mati seharian dan menelan <b>"+rp(disp.cost)+"/bulan</b> ("+pctFmt(rows.length?disp.cost/totals().costMonth*100:0)+" dari total). Mematikannya malam hari salah satu hemat paling gampang.";
+    } else if (rows[0].share >= 35){
+      msg = "<b>"+esc(rows[0].it.name)+"</b> sendirian menyumbang <b>"+pctFmt(rows[0].share)+"</b> tagihanmu ("+rp(rows[0].cost)+"/bulan). Kalau mau hemat terasa, mulai dari sini — alat lain pengaruhnya jauh lebih kecil.";
+    } else {
+      msg = "Pemakaianmu menyebar cukup rata; yang terbesar <b>"+esc(rows[0].it.name)+"</b> di <b>"+pctFmt(rows[0].share)+"</b> ("+rp(rows[0].cost)+"/bulan). Hemat paling terasa datang dari beberapa kebiasaan kecil sekaligus — coba simulasi di langkah 6.";
+    }
+    insight.innerHTML = msg;
+    insight.hidden = false;
+  }
+
+  /* ---------------- render all ---------------- */
+  function render(){
+    var t = totals();
+    var g = t.gol;
+
+    /* golongan + preset active states */
+    golGrid.querySelectorAll(".gol").forEach(function(b){
+      b.setAttribute("aria-pressed", b.dataset.id===state.golonganId ? "true" : "false");
+    });
+    presetRow.querySelectorAll(".preset").forEach(function(b){
+      b.setAttribute("aria-pressed", b.dataset.id===state.presetId ? "true" : "false");
+    });
+    $("ppjVal").textContent = pctFmt(state.ppj);
+    $("ppjLabel").textContent = pctFmt(state.ppj);
+
+    /* LCD */
+    if (!lcdAnim){
+      $("lcdKwhDay").textContent = kwh(t.kwhDay);
+      $("lcdCostMonth").textContent = rp(t.costMonth);
+    }
+    $("lcdKwhMonth").textContent = kwh(t.kwhMonth) + " kWh/bulan";
+    $("lcdCostDay").textContent = rp(t.costDay) + " per hari";
+    $("footGol").textContent = g.label + " " + g.kind;
+    $("footTarif").textContent = "Rp" + tarifFmt(g.tarif) + "/kWh";
+    $("footPpj").textContent = pctFmt(state.ppj);
+    $("footItems").textContent = state.items.length;
+
+    /* token */
+    var nominal = state.nominal;
+    var tk = tokenKwh(nominal);
+    var td = tokenDays(nominal, t.kwhDay);
+    var low = isFinite(td) && td < 3 && tk > 0;
+    $("lcd").classList.toggle("low", low);
+    $("minibar").classList.toggle("low", low);
+    $("ledWarn").classList.toggle("on", isFinite(td) && td < 7 && !low);
+    $("ledBad").classList.toggle("on", low);
+    var warn = $("lcdWarn");
+    if (low){
+      warn.textContent = "Tit-tit-tit — token " + rp(nominal) + " cuma bertahan ±" + daysFmt(td) + ". Siapkan token berikutnya dari sekarang.";
+      warn.classList.add("show");
+    } else warn.classList.remove("show");
+
+    $("mbCost").textContent = rp(t.costMonth) + "/bln";
+    $("mbKwh").textContent = kwh(t.kwhDay) + " kWh/hari";
+    $("mbToken").innerHTML = "Token " + rp(nominal) + " ≈ <b>" +
+      (t.kwhDay<=0 ? "—" : daysFmt(td)) + "</b>";
+
+    denomRow.querySelectorAll(".denom").forEach(function(b){
+      b.setAttribute("aria-pressed",
+        state.customNominal===null && parseInt(b.dataset.nominal,10)===nominal ? "true" : "false");
+    });
+    $("tokKwh").innerHTML = kwh(tk) + " <small>kWh</small>";
+    $("tokBreakdown").textContent = rp(nominal) +
+      (state.admin>0 ? " − admin " + rp(state.admin) : "") +
+      ", lalu dipotong pajak daerah " + pctFmt(state.ppj) +
+      " dan dibagi tarif Rp" + tarifFmt(g.tarif) + "/kWh.";
+    if (t.kwhDay <= 0){
+      $("tokDays").textContent = "—";
+      $("tokPerDay").textContent = "Pemakaian masih nol, jadi token tidak berkurang.";
+      $("tokDate").textContent = "—";
+      $("tokEquiv").textContent = "—";
+      $("tokNote").textContent = "Isi dulu peralatan di langkah 4 supaya perkiraan bertahannya bisa dihitung.";
+    } else if (tk <= 0){
+      $("tokDays").textContent = "0 hari";
+      $("tokPerDay").textContent = "Nominal habis untuk biaya admin.";
+      $("tokDate").textContent = "Hari ini";
+      $("tokEquiv").textContent = rp(0) + "/hari";
+      $("tokNote").textContent = "Nominal token tidak lebih besar dari biaya adminnya, jadi tidak ada kWh yang masuk. Naikkan nominal atau cari tempat beli dengan admin lebih murah.";
+    } else {
+      $("tokDays").innerHTML = daysFmt(td).replace(" hari","") + " <small>hari</small>";
+      $("tokPerDay").textContent = "Pada pemakaian " + kwh(t.kwhDay) + " kWh/hari.";
+      var habis = new Date();
+      habis.setDate(habis.getDate() + Math.floor(td));
+      $("tokDate").textContent = new Intl.DateTimeFormat("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(habis);
+      $("tokEquiv").textContent = rp(nominal/Math.max(td,0.01)) + "/hari";
+      $("tokNote").textContent = td < 7
+        ? "Kurang dari seminggu. Kalau sering begini, nominal lebih besar mengurangi bolak-balik beli (dan biaya adminnya)."
+        : "Cukup awet. Ingat, hari-hari panas dengan AC menyala lebih lama akan memangkas perkiraan ini.";
+    }
+    $("denomTable").innerHTML = DENOMS.map(function(d){
+      var dk = tokenKwh(d), dd = tokenDays(d, t.kwhDay);
+      var sel = state.customNominal===null && d===nominal;
+      return "<tr"+(sel?' class="sel"':"")+"><td>"+rp(d)+"</td><td>"+kwh(dk)+"</td><td>"+
+        (t.kwhDay<=0 ? "—" : daysFmt(dd))+"</td></tr>";
+    }).join("");
+
+    /* MCB */
+    var pct = g.va>0 ? t.peak/g.va*100 : 0;
+    var badge = $("mcbBadge"), fill = $("mcbFill");
+    var status, cls, color, note;
+    if (pct < 80){
+      status = "Aman"; cls = "ok"; color = "var(--ok)";
+      note = "Bahkan kalau semua menyala bersamaan, beban puncakmu masih di bawah 80% daya tersambung. MCB seharusnya anteng.";
+    } else if (pct <= 100){
+      status = "Waspada"; cls = "warn"; color = "var(--warn)";
+      note = "Beban puncakmu sudah 80–100% daya tersambung. Satu alat besar lagi menyala bersamaan bisa membuat MCB jepret — atur giliran pemakaian alat berdaya besar.";
+    } else {
+      status = "Rawan Jepret"; cls = "bad"; color = "var(--bad)";
+      note = "Total daya peralatanmu melebihi daya tersambung. Bukan berarti pasti jepret — yang penting jangan nyalakan semuanya bersamaan, terutama AC, water heater, dan oven.";
+    }
+    badge.textContent = status;
+    badge.className = "mcb-badge " + cls;
+    fill.style.width = Math.min(100,pct) + "%";
+    fill.style.background = color;
+    $("mcbPeak").textContent = nfNum.format(Math.round(t.peak)) + " W";
+    $("mcbVa").textContent = nfNum.format(g.va) + " VA";
+    $("mcbPct").textContent = pctFmt(pct);
+    $("mcbScaleMax").textContent = nfNum.format(g.va) + " VA";
+    $("mcbNote").textContent = note;
+    $("mcbGauge").setAttribute("aria-label",
+      "Beban puncak " + nfNum.format(Math.round(t.peak)) + " watt dari " + nfNum.format(g.va) +
+      " VA, " + pctFmt(pct) + ", status " + status);
+
+    /* hemat */
+    var totalSave = 0;
+    hematList.querySelectorAll(".hemat").forEach(function(b){
+      var h = null;
+      HEMAT.forEach(function(x){ if (x.id===b.dataset.id) h = x; });
+      var s = sumCost(h.match, h.names);
+      var save = s.cost * h.pct;
+      var on = !!state.hemat[h.id] && s.found;
+      b.disabled = !s.found;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      var why = h.why;
+      if (h.id==="kulkas"){
+        var hasK = sumCost(["kulkas"],["kulkas"]).found;
+        var hasF = sumCost(["freezer"],["freezer"]).found;
+        why = "15% energi " + (hasK && hasF ? "kulkas & freezer" : hasF ? "freezer" : "kulkas");
+      }
+      b.querySelector(".h-save").innerHTML = s.found
+        ? "Hemat " + why + " ≈ <b>" + rp(save) + "/bulan</b>"
+        : "Tidak relevan — alatnya tidak ada di daftarmu";
+      if (on) totalSave += save;
+    });
+    $("hematSave").textContent = rp(totalSave) + "/bln";
+    $("hematAfter").textContent = rp(Math.max(0,t.costMonth-totalSave));
+
+    renderRanking();
+    updateItemFoots();
+  }
+
+  /* ---------------- init ---------------- */
+  applyPreset("keluarga", false);
+})();
+</script>
+</body>
+</html>
